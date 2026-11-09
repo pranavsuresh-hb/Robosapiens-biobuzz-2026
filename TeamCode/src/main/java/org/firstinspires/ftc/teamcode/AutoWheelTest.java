@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
-@Autonomous(name="Auto Wheel Test", group="Test")
+@Autonomous(name="Robosapiens AutonWheelTest", group="Test")
 public class AutoWheelTest extends LinearOpMode {
 
     private DcMotor leftFrontDrive = null;
