@@ -52,8 +52,8 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
     private CRServo rightIntakeServo;
     private CRServo windmillServo;
 
-    // Control Hub mounting from the robot photos: logo toward the front intake,
-    // USB ports toward the robot's RIGHT (left when looking at the robot head-on).
+    // Mounting seen in the supplied photos. Recheck if the Control Hub is moved.
+    // FORWARD is toward the intake; RIGHT is the robot's right, viewed from behind.
     private static final RevHubOrientationOnRobot.LogoFacingDirection HUB_LOGO_FACING =
             RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
     private static final RevHubOrientationOnRobot.UsbFacingDirection HUB_USB_FACING =
@@ -62,9 +62,10 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
     private double headingRadians;
     private boolean headingResetWasPressed;
 
-    public final int LAUNCHER_TARGET_VELOCITY = 1250;
-    public final int LAUNCHER_MIN_VELOCITY = 1200;
-    private static final double INTAKE_POWER = 0.85;
+    // Launcher target and feeding threshold are 10% above their original values.
+    public final int LAUNCHER_TARGET_VELOCITY = 1375;
+    public final int LAUNCHER_MIN_VELOCITY = 1320;
+    private static final double INTAKE_POWER = 1.0;
 
     private double leftFrontPower;
     private double rightFrontPower;
@@ -116,16 +117,6 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
         windmillServo.setDirection(
                 DcMotorSimple.Direction.REVERSE);
 
-        stopAllOutputs();
-        imu = hardwareMap.get(IMU.class, "imu");
-        if (!imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
-                HUB_LOGO_FACING, HUB_USB_FACING)))) {
-            throw new IllegalStateException("IMU initialization failed; check the imu configuration.");
-        }
-        // At INIT, point the intake toward the field direction you want stick-up to mean.
-        // Press Y while facing that direction to re-zero at any time.
-        imu.resetYaw();
-        headingResetWasPressed = gamepad1.y;
         init_loop();
     }
 
@@ -136,7 +127,7 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
 
         // Calculate wheel powers for inspection ONLY.
         // This method does not send power to the motors.
-        calculateFieldCentricPowers(
+        calculateWheelPowers(
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
                 gamepad1.right_stick_x
@@ -158,21 +149,21 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
 
     @Override
     public void loop() {
-        // Left stick translates relative to the field; right stick turns normally.
+        // Original robot-centric joystick control.
         mecanumDrive(
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
                 gamepad1.right_stick_x
         );
 
-        // Proportional trigger control up to 85% intake power.
+        // Proportional trigger control up to 100% intake power.
         intakePower =
                 (gamepad1.right_trigger - gamepad1.left_trigger) * INTAKE_POWER;
 
         // Original launcher + automatic windmill feeding.
         launch();
 
-        // Limit the motor and side rollers to 85%, including automatic feeding.
+        // Keep combined trigger/feed commands within 100% power.
         intakePower = Math.max(-INTAKE_POWER, Math.min(INTAKE_POWER, intakePower));
 
         intake.setPower(intakePower);
@@ -180,26 +171,6 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
         rightIntakeServo.setPower(intakePower);
 
         showOutputCommands(windmillServo.getPower());
-    }
-
-    /**
-     * Rotates field inputs into the robot frame, for both INIT previews and driving.
-     * Y resets heading once per press. No motor commands are sent here.
-     */
-    private void calculateFieldCentricPowers(double forward, double strafe, double rotate) {
-        if (gamepad1.y && !headingResetWasPressed) imu.resetYaw();
-        headingResetWasPressed = gamepad1.y;
-        headingRadians = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        if (!Double.isFinite(headingRadians)) {
-            stopAllOutputs();
-            throw new IllegalStateException("Invalid IMU heading; robot stopped.");
-        }
-
-        double cos = Math.cos(headingRadians);
-        double sin = Math.sin(headingRadians);
-        double robotForward = forward * cos - strafe * sin;
-        double robotStrafe = strafe * cos + forward * sin;
-        calculateWheelPowers(robotForward, robotStrafe, rotate);
     }
 
     /**
@@ -236,7 +207,7 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
             double strafe,
             double rotate
     ) {
-        calculateFieldCentricPowers(forward, strafe, rotate);
+        calculateWheelPowers(forward, strafe, rotate);
 
         leftFrontDrive.setPower(leftFrontPower);
         rightFrontDrive.setPower(rightFrontPower);
@@ -262,7 +233,6 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
 
     private void showOutputCommands(double windmillPower) {
         telemetry.clearAll();
-        telemetry.addData("Heading (Y: reset)", "%.1f deg", Math.toDegrees(headingRadians));
         telemetry.addData(
                 "Front left / front right",
                 "%.0f%% / %.0f%%",
