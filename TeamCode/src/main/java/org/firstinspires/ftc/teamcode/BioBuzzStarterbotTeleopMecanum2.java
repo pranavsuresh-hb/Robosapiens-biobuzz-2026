@@ -153,7 +153,7 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
         boolean feedReady = gamepad1.right_bumper
                 && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY;
         intakePower = (gamepad1.right_trigger - gamepad1.left_trigger) * INTAKE_POWER;
-        if (feedReady) intakePower += INTAKE_POWER;
+        if (gamepad1.right_bumper) intakePower = 0;
         intakePower = Math.max(-INTAKE_POWER, Math.min(INTAKE_POWER, intakePower));
         showOutputCommands(feedReady ? 1.0 : 0.0);
     }
@@ -179,7 +179,7 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
         // Original launcher + automatic windmill feeding.
         launch();
 
-        // Keep combined trigger/feed commands within 100% power.
+        // Keep intake commands within 100% power.
         intakePower = Math.max(-INTAKE_POWER, Math.min(INTAKE_POWER, intakePower));
 
         intake.setPower(intakePower);
@@ -250,16 +250,18 @@ public class BioBuzzStarterbotTeleopMecanum2 extends OpMode {
     }
 
     private void launch() {
-        if (gamepad1.right_bumper) {
-            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
-        } else {
-            launcher.setVelocity(0);
+        boolean shooting = gamepad1.right_bumper;
+        launcher.setVelocity(shooting ? LAUNCHER_TARGET_VELOCITY : 0);
+
+        // Shooting takes priority over both intake triggers. The motor and
+        // front rollers receive this zero command later in loop().
+        if (shooting) {
+            intakePower = 0;
         }
 
-        if (gamepad1.right_bumper
+        if (shooting
                 && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1.0);
-            intakePower += INTAKE_POWER;
         } else {
             windmillServo.setPower(0);
         }
